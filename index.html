@@ -1440,7 +1440,36 @@
             }, 800);
         }
 
+        // ===== URL IMPORT =====
+        function importFromUrl() {
+            const params = new URLSearchParams(window.location.search);
+            const addParam = params.get('add');
+            if (!addParam) return;
+
+            const parts = addParam.split(',');
+            if (parts.length < 2) return;
+
+            const name = decodeURIComponent(parts[0]).trim();
+            const date = parts[1].trim();
+            const cadence = parts[2] ? parts[2].trim() : 'once';
+
+            if (!name || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+            if (!cadenceLabels.hasOwnProperty(cadence)) return;
+
+            // Check if already imported (avoid duplicates on refresh)
+            const events = loadEvents();
+            const exists = events.some(e => e.name === name && e.date === date && e.cadence === cadence);
+            if (exists) return;
+
+            events.push({ id: generateId(), name, date, cadence });
+            saveEvents(events);
+
+            // Clean URL without reloading
+            window.history.replaceState({}, '', window.location.pathname);
+        }
+
         // ===== INIT =====
+        importFromUrl();
         requestNotificationPermission();
         checkTodayEvents();
         renderDashboard();
