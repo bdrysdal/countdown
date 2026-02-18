@@ -1,0 +1,1450 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Countdown Calendar</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            min-height: 100vh;
+            display: flex;
+            align-items: flex-start;
+            justify-content: center;
+            background: linear-gradient(135deg, #fce4ec, #f3e5f5, #e8eaf6, #e0f7fa);
+            background-size: 400% 400%;
+            animation: gradientShift 8s ease infinite;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow-x: hidden;
+            padding-top: 40px;
+            padding-bottom: 180px;
+        }
+
+        @keyframes gradientShift {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        .container {
+            text-align: center;
+            padding: 40px 20px;
+            max-width: 900px;
+            width: 95%;
+            position: relative;
+            z-index: 1;
+        }
+
+        h1 {
+            font-size: 2.2rem;
+            color: #6a1b9a;
+            margin-bottom: 30px;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.1);
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+            text-align: left;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 1.1rem;
+            color: #4a148c;
+            margin-bottom: 8px;
+            font-weight: 600;
+        }
+
+        .form-group input,
+        .form-group select {
+            width: 100%;
+            padding: 12px 16px;
+            font-size: 1rem;
+            border: 2px solid #ce93d8;
+            border-radius: 12px;
+            outline: none;
+            transition: border-color 0.3s, box-shadow 0.3s;
+            background: rgba(255,255,255,0.9);
+            color: #333;
+        }
+
+        .form-group input:focus,
+        .form-group select:focus {
+            border-color: #8e24aa;
+            box-shadow: 0 0 12px rgba(142, 36, 170, 0.3);
+        }
+
+        .btn {
+            padding: 12px 36px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: white;
+            background: linear-gradient(135deg, #ab47bc, #7b1fa2);
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            margin-top: 10px;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(123, 31, 162, 0.4);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .btn-secondary {
+            background: linear-gradient(135deg, #ec407a, #d81b60);
+        }
+
+        .btn-small {
+            padding: 6px 16px;
+            font-size: 0.85rem;
+            margin-top: 0;
+            border-radius: 8px;
+        }
+
+        /* ===== TODAY BANNER ===== */
+        .today-banner {
+            background: linear-gradient(135deg, #e91e63, #ff5722);
+            color: white;
+            padding: 14px 24px;
+            border-radius: 16px;
+            margin-bottom: 24px;
+            font-size: 1.15rem;
+            font-weight: 600;
+            box-shadow: 0 4px 20px rgba(233, 30, 99, 0.3);
+            animation: celebrate 0.5s ease-in-out infinite alternate;
+        }
+
+        @keyframes celebrate {
+            0% { transform: scale(1) rotate(-0.5deg); }
+            100% { transform: scale(1.02) rotate(0.5deg); }
+        }
+
+        /* ===== CARD GRID ===== */
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+            gap: 20px;
+            margin-top: 24px;
+        }
+
+        .card {
+            background: rgba(255,255,255,0.85);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 24px 20px;
+            box-shadow: 0 8px 32px rgba(106, 27, 154, 0.15);
+            position: relative;
+            transition: transform 0.2s, box-shadow 0.2s;
+            animation: cardIn 0.3s ease-out;
+        }
+
+        @keyframes cardIn {
+            from { opacity: 0; transform: translateY(16px) scale(0.96); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        .card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 12px 40px rgba(106, 27, 154, 0.22);
+        }
+
+        .card-today {
+            border: 3px solid #e91e63;
+            background: rgba(255, 240, 245, 0.9);
+        }
+
+        .card-name {
+            font-size: 1.2rem;
+            color: #6a1b9a;
+            font-weight: 700;
+            margin-bottom: 8px;
+            word-wrap: break-word;
+        }
+
+        .card-days {
+            font-size: 3.2rem;
+            font-weight: 800;
+            color: #7b1fa2;
+            line-height: 1.1;
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        .card-days-label {
+            font-size: 1rem;
+            color: #9c27b0;
+            font-weight: 600;
+            margin-bottom: 10px;
+        }
+
+        .card-today-badge {
+            font-size: 1.6rem;
+            color: #e91e63;
+            font-weight: 700;
+            animation: celebrate 0.5s ease-in-out infinite alternate;
+            margin-bottom: 6px;
+        }
+
+        .card-date {
+            font-size: 0.85rem;
+            color: #8e24aa;
+            margin-bottom: 4px;
+        }
+
+        .card-recurrence {
+            font-size: 0.8rem;
+            color: #ab47bc;
+            font-style: italic;
+            margin-bottom: 14px;
+        }
+
+        .card-actions {
+            display: flex;
+            gap: 8px;
+            justify-content: center;
+        }
+
+        .card-btn-edit {
+            background: linear-gradient(135deg, #42a5f5, #1e88e5);
+        }
+
+        .card-btn-delete {
+            background: linear-gradient(135deg, #ef5350, #c62828);
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+
+        /* ===== FORM VIEW ===== */
+        .form-wrapper {
+            max-width: 480px;
+            margin: 0 auto;
+        }
+
+        .form-buttons {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            margin-top: 16px;
+        }
+
+        /* ===== EMPTY STATE ===== */
+        .empty-state {
+            margin-bottom: 30px;
+        }
+
+        .empty-state p {
+            font-size: 1.2rem;
+            color: #7b1fa2;
+            margin-bottom: 6px;
+        }
+
+        .empty-state .empty-sub {
+            font-size: 0.95rem;
+            color: #ab47bc;
+            margin-bottom: 20px;
+        }
+
+        /* ===== HIDDEN UTILITY ===== */
+        .hidden {
+            display: none !important;
+        }
+
+        /* Floating hearts and stars */
+        .particles {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            overflow: hidden;
+            z-index: 0;
+        }
+
+        .particle {
+            position: absolute;
+            bottom: -20px;
+            font-size: 1.2rem;
+            opacity: 0;
+            animation: floatUp 4s ease-in infinite;
+        }
+
+        @keyframes floatUp {
+            0% { opacity: 0; transform: translateY(0) rotate(0deg); }
+            20% { opacity: 0.8; }
+            80% { opacity: 0.6; }
+            100% { opacity: 0; transform: translateY(-100vh) rotate(360deg); }
+        }
+
+        /* ===== RABBIT HOPPING ACROSS SCREEN ===== */
+        .rabbit-track {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 280px;
+            pointer-events: none;
+            z-index: 2;
+            overflow: visible;
+        }
+
+        .rabbit-runner {
+            position: absolute;
+            bottom: 20px;
+            left: -120px;
+        }
+
+        /* Ground line */
+        .rabbit-track::after {
+            content: '';
+            position: absolute;
+            bottom: 18px;
+            left: 0;
+            width: 100%;
+            height: 3px;
+            background: linear-gradient(90deg, transparent, rgba(206,147,216,0.3) 10%, rgba(206,147,216,0.3) 90%, transparent);
+        }
+
+        /* Grass tufts */
+        .grass {
+            position: absolute;
+            bottom: 19px;
+            width: 100%;
+            height: 20px;
+            overflow: visible;
+        }
+
+        .grass-tuft {
+            position: absolute;
+            bottom: 0;
+            font-size: 14px;
+            color: #81c784;
+            opacity: 0.5;
+        }
+
+        /* Shadow under rabbit */
+        .rabbit-shadow {
+            position: absolute;
+            bottom: -8px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 60px;
+            height: 10px;
+            background: rgba(0,0,0,0.1);
+            border-radius: 50%;
+            transition: all 0.05s;
+        }
+
+        /* SVG Rabbit */
+        .bunny {
+            position: relative;
+            width: 120px;
+            height: 130px;
+            filter: drop-shadow(0 4px 8px rgba(0,0,0,0.12));
+        }
+
+        .bunny svg { overflow: visible; }
+
+        /* Animation pivot points for SVG groups */
+        #earL { transform-origin: 72px 38px; }
+        #earR { transform-origin: 84px 37px; }
+        #legFront { transform-origin: 74px 80px; }
+        #legBack { transform-origin: 28px 80px; }
+
+        /* Nose wiggle */
+        #bunnyNose {
+            transform-origin: 100px 50px;
+            animation: noseWiggle 0.4s ease-in-out infinite;
+        }
+
+        @keyframes noseWiggle {
+            0%, 100% { transform: translateY(0) scale(1, 1); }
+            20% { transform: translateY(-0.5px) scale(1.2, 0.8); }
+            40% { transform: translateY(0.3px) scale(0.85, 1.15); }
+            60% { transform: translateY(-0.3px) scale(1.15, 0.85); }
+            80% { transform: translateY(0.2px) scale(0.9, 1.1); }
+        }
+
+        /* Smile toggle */
+        #bunnySmile { transition: opacity 0.3s; }
+        #bunnySmile.showing { opacity: 1; }
+
+        /* ===== FIREWORKS CANVAS ===== */
+        #fireworksCanvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        /* ===== CARD DISSOLVE ===== */
+        @keyframes cardDissolve {
+            0% { transform: scale(1); filter: blur(0); opacity: 1; }
+            40% { transform: scale(1.04); filter: blur(1px); opacity: 0.85; }
+            100% { transform: scale(0.92); filter: blur(8px); opacity: 0; }
+        }
+
+        .card.dissolving {
+            animation: cardDissolve 1.5s ease-in forwards;
+            pointer-events: none;
+        }
+
+        .dissolve-particle {
+            position: fixed;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 5;
+            opacity: 1;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="fireworksCanvas"></canvas>
+    <div class="particles" id="particles"></div>
+
+    <div class="container">
+        <!-- Today Banner (shown dynamically) -->
+        <div id="todayBanner" class="today-banner hidden"></div>
+
+        <!-- Dashboard View -->
+        <div id="dashboardView" class="hidden">
+            <h1>Countdown Calendar</h1>
+            <button class="btn" onclick="showAddForm()">+ Add Event</button>
+            <div class="card-grid" id="cardGrid"></div>
+        </div>
+
+        <!-- Add/Edit Form View -->
+        <div id="formView" class="hidden">
+            <h1 id="formHeading">Add Event</h1>
+            <div class="form-wrapper">
+                <div class="form-group">
+                    <label for="eventName">What's the event?</label>
+                    <input type="text" id="eventName" placeholder="e.g. My Birthday, Vacation, Christmas...">
+                </div>
+                <div class="form-group">
+                    <label for="eventDate">When is it?</label>
+                    <input type="date" id="eventDate">
+                </div>
+                <div class="form-group">
+                    <label for="eventCadence">How often does it repeat?</label>
+                    <select id="eventCadence">
+                        <option value="once">One-time event</option>
+                        <option value="daily">Every day</option>
+                        <option value="weekly">Every week</option>
+                        <option value="biweekly">Every 2 weeks</option>
+                        <option value="monthly">Every month</option>
+                        <option value="quarterly">Every 3 months</option>
+                        <option value="yearly">Every year</option>
+                    </select>
+                </div>
+                <div class="form-buttons">
+                    <button class="btn" onclick="saveEvent()">Save</button>
+                    <button class="btn btn-secondary" onclick="cancelForm()">Cancel</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Empty State View -->
+        <div id="emptyView" class="hidden">
+            <h1>Countdown Calendar</h1>
+            <div class="empty-state">
+                <p>No events yet!</p>
+                <p class="empty-sub">Add your first countdown to get started.</p>
+            </div>
+            <div class="form-wrapper">
+                <div class="form-group">
+                    <label for="emptyEventName">What's the event?</label>
+                    <input type="text" id="emptyEventName" placeholder="e.g. My Birthday, Vacation, Christmas...">
+                </div>
+                <div class="form-group">
+                    <label for="emptyEventDate">When is it?</label>
+                    <input type="date" id="emptyEventDate">
+                </div>
+                <div class="form-group">
+                    <label for="emptyEventCadence">How often does it repeat?</label>
+                    <select id="emptyEventCadence">
+                        <option value="once">One-time event</option>
+                        <option value="daily">Every day</option>
+                        <option value="weekly">Every week</option>
+                        <option value="biweekly">Every 2 weeks</option>
+                        <option value="monthly">Every month</option>
+                        <option value="quarterly">Every 3 months</option>
+                        <option value="yearly">Every year</option>
+                    </select>
+                </div>
+                <button class="btn" onclick="saveFromEmpty()">Start Countdown!</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Rabbit hopping across the bottom -->
+    <div class="rabbit-track">
+        <div class="grass" id="grass"></div>
+        <div class="rabbit-runner" id="rabbitRunner">
+            <div class="rabbit-shadow" id="rabbitShadow"></div>
+            <div class="bunny" id="bunny">
+                <svg viewBox="0 0 120 130" width="120" height="130">
+                    <!-- Back legs (far then near for depth) -->
+                    <g id="legBack">
+                        <ellipse cx="26" cy="98" rx="11" ry="18" fill="#a8926e"/>
+                        <ellipse cx="20" cy="114" rx="10" ry="4.5" fill="#a8926e"/>
+                        <ellipse cx="30" cy="96" rx="12" ry="19" fill="#b8a080"/>
+                        <ellipse cx="24" cy="114" rx="11" ry="5" fill="#b8a080"/>
+                    </g>
+
+                    <!-- Tail -->
+                    <g id="bunnyTail">
+                        <circle cx="10" cy="68" r="9" fill="#dcc8a8"/>
+                        <circle cx="8" cy="66" r="4" fill="#e8dcc8" opacity="0.6"/>
+                    </g>
+
+                    <!-- Body - elongated with haunches -->
+                    <g id="bunnyBody">
+                        <ellipse cx="46" cy="74" rx="38" ry="28" fill="#c4a882"/>
+                        <ellipse cx="26" cy="78" rx="22" ry="22" fill="#c4a882"/>
+                        <ellipse cx="70" cy="60" rx="16" ry="20" fill="#c4a882"/>
+                        <ellipse cx="52" cy="82" rx="26" ry="14" fill="#dcc8a8" opacity="0.5"/>
+                        <ellipse cx="40" cy="62" rx="28" ry="12" fill="#a88e6c" opacity="0.25"/>
+                    </g>
+
+                    <!-- Front legs (far then near for depth) -->
+                    <g id="legFront">
+                        <ellipse cx="72" cy="98" rx="7" ry="16" fill="#a8926e"/>
+                        <ellipse cx="72" cy="114" rx="5.5" ry="3.5" fill="#a8926e"/>
+                        <ellipse cx="76" cy="96" rx="8" ry="17" fill="#b8a080"/>
+                        <ellipse cx="76" cy="114" rx="6" ry="4" fill="#b8a080"/>
+                    </g>
+
+                    <!-- Head group -->
+                    <g id="bunnyHead">
+                        <ellipse cx="82" cy="48" rx="20" ry="18" fill="#c4a882"/>
+                        <ellipse cx="88" cy="52" rx="12" ry="10" fill="#dcc8a8" opacity="0.35"/>
+
+                        <!-- Far ear -->
+                        <g id="earL">
+                            <ellipse cx="72" cy="14" rx="6" ry="24" fill="#b8a078"/>
+                            <ellipse cx="72" cy="14" rx="3.5" ry="18" fill="#e8b8a0" opacity="0.6"/>
+                        </g>
+
+                        <!-- Near ear -->
+                        <g id="earR">
+                            <ellipse cx="84" cy="12" rx="6.5" ry="25" fill="#c4a882"/>
+                            <ellipse cx="84" cy="12" rx="3.5" ry="19" fill="#e8b8a0" opacity="0.6"/>
+                        </g>
+
+                        <!-- Eye -->
+                        <circle cx="90" cy="44" r="2.8" fill="#3a2a1a"/>
+                        <circle cx="91" cy="43" r="1" fill="rgba(255,255,255,0.8)"/>
+
+                        <!-- Nose -->
+                        <ellipse id="bunnyNose" cx="100" cy="50" rx="3" ry="2.5" fill="#c0868a"/>
+
+                        <!-- Mouth -->
+                        <path d="M 98,53 Q 100,55 102,53" fill="none" stroke="#a07068" stroke-width="0.6"/>
+
+                        <!-- Smile (hidden) -->
+                        <path id="bunnySmile" d="M 96,53 Q 100,58 104,53" fill="none" stroke="#c08080" stroke-width="1" opacity="0"/>
+                    </g>
+                </svg>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ===== PARTICLES =====
+        function createParticles() {
+            const container = document.getElementById('particles');
+            const emojis = ['\u2764', '\u2728', '\u2B50', '\uD83D\uDC96', '\uD83C\uDF1F', '\u2665', '\uD83C\uDF38'];
+
+            setInterval(() => {
+                const particle = document.createElement('div');
+                particle.className = 'particle';
+                particle.textContent = emojis[Math.floor(Math.random() * emojis.length)];
+                particle.style.left = Math.random() * 100 + '%';
+                particle.style.animationDuration = (3 + Math.random() * 3) + 's';
+                particle.style.animationDelay = '0s';
+                particle.style.fontSize = (0.8 + Math.random() * 1) + 'rem';
+                container.appendChild(particle);
+                setTimeout(() => particle.remove(), 6000);
+            }, 600);
+        }
+        createParticles();
+
+        // ===== GRASS TUFTS =====
+        (function createGrass() {
+            const grass = document.getElementById('grass');
+            const tufts = ['~', '\u2E1C', '\u2727', '\u2022'];
+            for (let i = 0; i < 40; i++) {
+                const tuft = document.createElement('span');
+                tuft.className = 'grass-tuft';
+                tuft.textContent = tufts[Math.floor(Math.random() * tufts.length)];
+                tuft.style.left = (i * 2.6 + Math.random() * 1.5) + '%';
+                tuft.style.opacity = 0.25 + Math.random() * 0.3;
+                grass.appendChild(tuft);
+            }
+        })();
+
+        // ===== RABBIT ANIMATION ENGINE =====
+        const runner = document.getElementById('rabbitRunner');
+        const bunnyEl = document.getElementById('bunny');
+        const bunnyBody = document.getElementById('bunnyBody');
+        const bunnyHead = document.getElementById('bunnyHead');
+        const legFront = document.getElementById('legFront');
+        const legBack = document.getElementById('legBack');
+        const earL = document.getElementById('earL');
+        const earR = document.getElementById('earR');
+        const bunnyTail = document.getElementById('bunnyTail');
+        const bunnyNose = document.getElementById('bunnyNose');
+        const shadow = document.getElementById('rabbitShadow');
+
+        // Hop physics
+        const screenW = () => window.innerWidth;
+        let x = -120;
+        let hopPhase = 0;
+        let hopSpeed = 0.018;
+        let groundY = 0;
+        let state = 'sit';
+        let stateTimer = 0;
+        let sitDuration = 0;
+        let hasLookedAtYou = false;
+        const bunnySmile = document.getElementById('bunnySmile');
+
+        function resetSit() {
+            // Check if bunny is near the middle of the screen
+            const mid = screenW() / 2;
+            if (!hasLookedAtYou && Math.abs(x - mid) < 80) {
+                state = 'lookAtYou';
+                stateTimer = 0;
+                hasLookedAtYou = true;
+                bunnySmile.classList.add('showing');
+                return;
+            }
+            state = 'sit';
+            stateTimer = 0;
+            sitDuration = 300 + Math.random() * 500;
+        }
+
+        resetSit();
+        sitDuration = 300;
+
+        let lastTime = performance.now();
+
+        function animate(now) {
+            const dt = Math.min(now - lastTime, 50);
+            lastTime = now;
+            stateTimer += dt;
+
+            let bodyScaleX = 1, bodyScaleY = 1;
+            let bodyOffsetY = 0;
+            let headOffsetX = 0, headOffsetY = 0;
+            let earLRot = -12, earRRot = 8;
+            let legFrontRot = 0, legFrontY = 0, legFrontH = 22;
+            let legBackRot = 0, legBackY = 0, legBackH = 26;
+            let tailOffsetY = 0;
+            let yOffset = 0;
+            let moveX = 0;
+            let shadowScale = 1;
+            let tilt = 0;
+
+            switch (state) {
+                case 'sit': {
+                    const breathe = Math.sin(now * 0.004) * 1.5;
+                    bodyScaleY = 1 + breathe * 0.01;
+                    earLRot = -12 + Math.sin(now * 0.002) * 3;
+                    earRRot = 8 + Math.sin(now * 0.0025 + 1) * 3;
+                    headOffsetX = Math.sin(now * 0.008) * 0.5;
+
+                    if (stateTimer > sitDuration) {
+                        state = 'crouch';
+                        stateTimer = 0;
+                    }
+                    break;
+                }
+
+                case 'crouch': {
+                    const t = Math.min(stateTimer / 140, 1);
+                    const ease = t * t;
+
+                    bodyScaleX = 1 + ease * 0.12;
+                    bodyScaleY = 1 - ease * 0.15;
+                    bodyOffsetY = ease * 4;
+                    headOffsetY = ease * 3;
+                    earLRot = -12 - ease * 10;
+                    earRRot = 8 - ease * 6;
+
+                    legBackH = 26 - ease * 10;
+                    legBackY = ease * 6;
+
+                    legFrontH = 22 - ease * 6;
+                    legFrontY = ease * 3;
+
+                    tilt = ease * 3;
+
+                    if (t >= 1) {
+                        state = 'launch';
+                        stateTimer = 0;
+                    }
+                    break;
+                }
+
+                case 'launch': {
+                    const t = Math.min(stateTimer / 90, 1);
+                    const ease = 1 - (1 - t) * (1 - t);
+
+                    bodyScaleX = 1.12 - ease * 0.16;
+                    bodyScaleY = 0.85 + ease * 0.22;
+                    bodyOffsetY = 4 - ease * 8;
+                    yOffset = -ease * 10;
+                    headOffsetY = 3 - ease * 6;
+
+                    legBackRot = ease * 20;
+                    legBackH = 16 + ease * 14;
+
+                    legFrontRot = -ease * 10;
+
+                    earLRot = -22 + ease * 4;
+                    earRRot = -2 + ease * 2;
+
+                    tilt = 3 - ease * 7;
+
+                    moveX = ease * 3;
+                    shadowScale = 1 - ease * 0.3;
+
+                    if (t >= 1) {
+                        state = 'air';
+                        stateTimer = 0;
+                    }
+                    break;
+                }
+
+                case 'air': {
+                    const duration = 350;
+                    const t = Math.min(stateTimer / duration, 1);
+
+                    const maxHeight = 80 + Math.random() * 10;
+                    const parabola = -4 * maxHeight * t * (t - 1);
+                    yOffset = -parabola;
+
+                    bodyScaleX = 0.94 + Math.sin(t * Math.PI) * 0.03;
+                    bodyScaleY = 1.04 + Math.sin(t * Math.PI) * 0.04;
+                    bodyOffsetY = -4 + t * 6;
+
+                    tilt = -4 + t * 8;
+
+                    earLRot = -18 - Math.sin(t * Math.PI) * 8;
+                    earRRot = -4 - Math.sin(t * Math.PI) * 6;
+
+                    if (t < 0.6) {
+                        legFrontRot = -10 + t * 7;
+                        legFrontH = 18;
+                        legBackRot = 18 - t * 14;
+                        legBackH = 22;
+                    } else {
+                        const lt = (t - 0.6) / 0.4;
+                        legFrontRot = -6 - lt * 6;
+                        legFrontH = 18 + lt * 6;
+                        legBackRot = 8 - lt * 10;
+                        legBackH = 22 + lt * 4;
+                    }
+
+                    const hSpeed = 1.8 + Math.sin(t * Math.PI) * 2.2;
+                    moveX = hSpeed * (dt / 16);
+
+                    shadowScale = 1 - Math.sin(t * Math.PI) * 0.5;
+
+                    headOffsetX = Math.sin(t * Math.PI * 2) * 0.5;
+                    headOffsetY = -3 + Math.sin(t * Math.PI) * 1.5;
+
+                    tailOffsetY = Math.sin(t * Math.PI * 3) * 2;
+
+                    if (t >= 1) {
+                        state = 'land';
+                        stateTimer = 0;
+                    }
+                    break;
+                }
+
+                case 'land': {
+                    const t = Math.min(stateTimer / 150, 1);
+                    const bounce = Math.sin(t * Math.PI) * (1 - t);
+
+                    bodyScaleX = 1 + bounce * 0.10;
+                    bodyScaleY = 1 - bounce * 0.08;
+                    bodyOffsetY = bounce * 3;
+                    headOffsetY = bounce * 2;
+
+                    legFrontRot = -12 + t * 12;
+                    legFrontH = 24 - bounce * 3;
+
+                    legBackRot = -2 + t * 2;
+                    legBackH = 26;
+
+                    earLRot = -26 + t * 14;
+                    earRRot = -10 + t * 18;
+
+                    tilt = 4 - t * 4;
+
+                    moveX = (1 - t) * 0.5;
+                    shadowScale = 0.7 + t * 0.3;
+
+                    if (t >= 1) {
+                        resetSit();
+                    }
+                    break;
+                }
+
+                case 'lookAtYou': {
+                    const lookDuration = 2000;
+                    const t = stateTimer / lookDuration;
+
+                    // Bunny turns to face viewer (head tilts up)
+                    const headTilt = Math.sin(Math.min(t * 4, 1) * Math.PI / 2) * -15;
+                    headOffsetY = headTilt;
+                    headOffsetX = 0;
+
+                    // Gentle breathing
+                    const breathe = Math.sin(now * 0.005) * 1.5;
+                    bodyScaleY = 1 + breathe * 0.015;
+
+                    // Happy ear wiggles
+                    earLRot = -8 + Math.sin(now * 0.006) * 6;
+                    earRRot = 8 + Math.sin(now * 0.007 + 1) * 6;
+
+                    // Tail wag
+                    tailOffsetY = Math.sin(now * 0.012) * 4;
+
+                    if (stateTimer > lookDuration) {
+                        bunnySmile.classList.remove('showing');
+                        hasLookedAtYou = true;
+                        state = 'sit';
+                        stateTimer = 0;
+                        sitDuration = 200;
+                    }
+                    break;
+                }
+            }
+
+            x += moveX;
+
+            if (x > screenW() + 50) {
+                x = -120;
+                hasLookedAtYou = false;
+            }
+
+            runner.style.left = x + 'px';
+            runner.style.bottom = (20 - yOffset) + 'px';
+
+            // Apply transforms to whole bunny image
+            bunnyEl.style.transform = `scaleX(${bodyScaleX}) scaleY(${bodyScaleY}) rotate(${tilt}deg) translateY(${bodyOffsetY}px)`;
+
+            // Individual part transforms
+            if (bunnyHead) bunnyHead.style.transform = `translateX(${headOffsetX}px) translateY(${headOffsetY}px)`;
+            if (earL) earL.style.transform = `rotate(${earLRot}deg)`;
+            if (earR) earR.style.transform = `rotate(${earRRot}deg)`;
+            if (legFront) {
+                legFront.style.transform = `rotate(${legFrontRot}deg) translateY(${legFrontY}px)`;
+            }
+            if (legBack) {
+                legBack.style.transform = `rotate(${legBackRot}deg) translateY(${legBackY}px)`;
+            }
+            if (bunnyTail) bunnyTail.style.transform = `translateY(${tailOffsetY}px)`;
+
+            // Nose wiggles faster when excited
+            if (bunnyNose) {
+                bunnyNose.style.animationDuration = (state === 'air' || state === 'lookAtYou') ? '0.15s' : '0.4s';
+            }
+
+            shadow.style.transform = `translateX(-50%) scaleX(${shadowScale}) scaleY(${shadowScale})`;
+            shadow.style.opacity = 0.08 + (shadowScale - 0.4) * 0.08;
+
+            requestAnimationFrame(animate);
+        }
+
+        requestAnimationFrame(animate);
+
+        // ===== CADENCE LOGIC =====
+        const cadenceLabels = {
+            once: '',
+            daily: 'Repeats every day',
+            weekly: 'Repeats every week',
+            biweekly: 'Repeats every 2 weeks',
+            monthly: 'Repeats every month',
+            quarterly: 'Repeats every 3 months',
+            yearly: 'Repeats every year'
+        };
+
+        function getNextOccurrence(baseDate, cadence) {
+            const now = new Date();
+            now.setHours(0, 0, 0, 0);
+            const base = new Date(baseDate + 'T00:00:00');
+
+            if (cadence === 'once') return base;
+            if (base >= now) return base;
+
+            let next = new Date(base);
+
+            switch (cadence) {
+                case 'daily':
+                    next = new Date(now);
+                    break;
+
+                case 'weekly': {
+                    const targetDay = base.getDay();
+                    next = new Date(now);
+                    const currentDay = now.getDay();
+                    let daysAhead = targetDay - currentDay;
+                    if (daysAhead < 0) daysAhead += 7;
+                    if (daysAhead === 0) return now;
+                    next.setDate(now.getDate() + daysAhead);
+                    break;
+                }
+
+                case 'biweekly': {
+                    const msPerDay = 86400000;
+                    const daysSinceBase = Math.floor((now - base) / msPerDay);
+                    const daysSinceLast = daysSinceBase % 14;
+                    if (daysSinceLast === 0) return now;
+                    next = new Date(now.getTime() + (14 - daysSinceLast) * msPerDay);
+                    break;
+                }
+
+                case 'monthly': {
+                    const targetDayOfMonth = base.getDate();
+                    next = new Date(now.getFullYear(), now.getMonth(), targetDayOfMonth);
+                    if (next < now) {
+                        next = new Date(now.getFullYear(), now.getMonth() + 1, targetDayOfMonth);
+                    }
+                    if (next.getDate() !== targetDayOfMonth) {
+                        next = new Date(next.getFullYear(), next.getMonth(), 0);
+                    }
+                    break;
+                }
+
+                case 'quarterly': {
+                    const tDay = base.getDate();
+                    const baseMonth = base.getMonth();
+                    for (let i = 0; i < 12; i++) {
+                        const candidateMonth = (baseMonth + i * 3) % 12;
+                        const candidateYear = now.getFullYear() + Math.floor((baseMonth + i * 3) / 12);
+                        let candidate = new Date(candidateYear, candidateMonth, tDay);
+                        if (candidate.getMonth() !== candidateMonth) {
+                            candidate = new Date(candidateYear, candidateMonth + 1, 0);
+                        }
+                        if (candidate >= now) return candidate;
+                    }
+                    return new Date(now.getFullYear() + 1, baseMonth, tDay);
+                }
+
+                case 'yearly': {
+                    next = new Date(now.getFullYear(), base.getMonth(), base.getDate());
+                    if (next < now) {
+                        next = new Date(now.getFullYear() + 1, base.getMonth(), base.getDate());
+                    }
+                    break;
+                }
+            }
+
+            return next;
+        }
+
+        // ===== DATA / PERSISTENCE =====
+        const STORAGE_KEY = 'countdown_events';
+
+        function generateId() {
+            return Date.now().toString(36) + Math.random().toString(36).substr(2, 9);
+        }
+
+        function loadEvents() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                return raw ? JSON.parse(raw) : [];
+            } catch (e) {
+                return [];
+            }
+        }
+
+        function saveEvents(events) {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(events));
+        }
+
+        // ===== VIEW MANAGEMENT =====
+        let editingEventId = null;
+
+        function showView(viewName) {
+            document.getElementById('dashboardView').classList.add('hidden');
+            document.getElementById('formView').classList.add('hidden');
+            document.getElementById('emptyView').classList.add('hidden');
+            document.getElementById(viewName).classList.remove('hidden');
+        }
+
+        function showAddForm() {
+            editingEventId = null;
+            document.getElementById('formHeading').textContent = 'Add Event';
+            document.getElementById('eventName').value = '';
+            document.getElementById('eventDate').value = '';
+            document.getElementById('eventCadence').value = 'once';
+            showView('formView');
+            document.getElementById('eventName').focus();
+        }
+
+        function cancelForm() {
+            const events = loadEvents();
+            if (events.length === 0) {
+                showView('emptyView');
+            } else {
+                renderDashboard();
+            }
+        }
+
+        // ===== FORM VALIDATION =====
+        function flashField(id) {
+            const el = document.getElementById(id);
+            el.focus();
+            el.style.borderColor = '#e91e63';
+            setTimeout(() => el.style.borderColor = '#ce93d8', 1500);
+        }
+
+        // ===== SAVE EVENT (from Add/Edit form) =====
+        function saveEvent() {
+            const name = document.getElementById('eventName').value.trim();
+            const date = document.getElementById('eventDate').value;
+            const cadence = document.getElementById('eventCadence').value;
+
+            if (!name) { flashField('eventName'); return; }
+            if (!date) { flashField('eventDate'); return; }
+
+            const events = loadEvents();
+
+            if (editingEventId) {
+                const idx = events.findIndex(e => e.id === editingEventId);
+                if (idx !== -1) {
+                    events[idx].name = name;
+                    events[idx].date = date;
+                    events[idx].cadence = cadence;
+                }
+            } else {
+                events.push({
+                    id: generateId(),
+                    name: name,
+                    date: date,
+                    cadence: cadence
+                });
+            }
+
+            saveEvents(events);
+            editingEventId = null;
+            renderDashboard();
+        }
+
+        // ===== SAVE FROM EMPTY STATE =====
+        function saveFromEmpty() {
+            const name = document.getElementById('emptyEventName').value.trim();
+            const date = document.getElementById('emptyEventDate').value;
+            const cadence = document.getElementById('emptyEventCadence').value;
+
+            if (!name) { flashField('emptyEventName'); return; }
+            if (!date) { flashField('emptyEventDate'); return; }
+
+            const events = loadEvents();
+            events.push({
+                id: generateId(),
+                name: name,
+                date: date,
+                cadence: cadence
+            });
+
+            saveEvents(events);
+            renderDashboard();
+        }
+
+        // ===== EDIT EVENT =====
+        function editEvent(id) {
+            const events = loadEvents();
+            const ev = events.find(e => e.id === id);
+            if (!ev) return;
+
+            editingEventId = id;
+            document.getElementById('formHeading').textContent = 'Edit Event';
+            document.getElementById('eventName').value = ev.name;
+            document.getElementById('eventDate').value = ev.date;
+            document.getElementById('eventCadence').value = ev.cadence;
+            showView('formView');
+            document.getElementById('eventName').focus();
+        }
+
+        // ===== DELETE EVENT =====
+        function deleteEvent(id) {
+            if (!confirm('Delete this event?')) return;
+
+            let events = loadEvents();
+            events = events.filter(e => e.id !== id);
+            saveEvents(events);
+            renderDashboard();
+        }
+
+        // ===== RENDER DASHBOARD =====
+        function renderDashboard() {
+            const events = loadEvents();
+
+            if (events.length === 0) {
+                document.getElementById('todayBanner').classList.add('hidden');
+                showView('emptyView');
+                return;
+            }
+
+            showView('dashboardView');
+
+            const now = new Date();
+            now.setHours(0, 0, 0, 0);
+
+            // Calculate days remaining for each event
+            const eventsWithDays = events.map(ev => {
+                const nextDate = getNextOccurrence(ev.date, ev.cadence);
+                const diffTime = nextDate - now;
+                const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+                return { ...ev, nextDate, diffDays };
+            });
+
+            // Sort by days remaining (soonest first)
+            eventsWithDays.sort((a, b) => a.diffDays - b.diffDays);
+
+            // Today banner
+            const todayEvents = eventsWithDays.filter(e => e.diffDays === 0);
+            const banner = document.getElementById('todayBanner');
+            if (todayEvents.length > 0) {
+                const names = todayEvents.map(e => e.name).join(', ');
+                banner.textContent = '\uD83C\uDF89 Today is the day! ' + names + ' \uD83C\uDF89';
+                banner.classList.remove('hidden');
+            } else {
+                banner.classList.add('hidden');
+            }
+
+            // Build cards
+            const grid = document.getElementById('cardGrid');
+            grid.innerHTML = '';
+
+            const fmtOptions = { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' };
+
+            eventsWithDays.forEach(ev => {
+                const card = document.createElement('div');
+                card.className = 'card' + (ev.diffDays === 0 ? ' card-today' : '');
+
+                let daysHtml;
+                if (ev.diffDays === 0) {
+                    daysHtml = '<div class="card-today-badge">\uD83C\uDF89 Today! \uD83C\uDF89</div>';
+                } else if (ev.diffDays < 0) {
+                    daysHtml = `<div class="card-days">${Math.abs(ev.diffDays)}</div>
+                        <div class="card-days-label">days ago</div>`;
+                } else {
+                    daysHtml = `<div class="card-days">${ev.diffDays}</div>
+                        <div class="card-days-label">${ev.diffDays === 1 ? 'day to go!' : 'days to go!'}</div>`;
+                }
+
+                const recurrenceHtml = cadenceLabels[ev.cadence]
+                    ? `<div class="card-recurrence">${cadenceLabels[ev.cadence]}</div>`
+                    : '<div class="card-recurrence">&nbsp;</div>';
+
+                card.innerHTML = `
+                    <div class="card-name">${escapeHtml(ev.name)}</div>
+                    ${daysHtml}
+                    <div class="card-date">${ev.nextDate.toLocaleDateString('en-US', fmtOptions)}</div>
+                    ${recurrenceHtml}
+                    <div class="card-actions">
+                        <button class="btn btn-small card-btn-edit" onclick="editEvent('${ev.id}')">Edit</button>
+                        <button class="btn btn-small card-btn-delete" onclick="deleteEvent('${ev.id}')">Delete</button>
+                    </div>
+                `;
+
+                grid.appendChild(card);
+            });
+        }
+
+        function escapeHtml(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        // ===== NOTIFICATION SYSTEM =====
+        function requestNotificationPermission() {
+            if ('Notification' in window && Notification.permission === 'default') {
+                Notification.requestPermission();
+            }
+        }
+
+        function checkTodayEvents() {
+            const events = loadEvents();
+            const now = new Date();
+            now.setHours(0, 0, 0, 0);
+
+            events.forEach(ev => {
+                const nextDate = getNextOccurrence(ev.date, ev.cadence);
+                const diffTime = nextDate - now;
+                const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+                if (diffDays === 0 && 'Notification' in window && Notification.permission === 'granted') {
+                    new Notification('Countdown Calendar', {
+                        body: 'Today is the day! ' + ev.name,
+                        icon: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">\uD83C\uDF89</text></svg>'
+                    });
+                }
+            });
+        }
+
+        // ===== KEYBOARD SHORTCUTS =====
+        document.getElementById('eventName').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') document.getElementById('eventDate').focus();
+        });
+
+        document.getElementById('eventDate').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') saveEvent();
+        });
+
+        document.getElementById('emptyEventName').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') document.getElementById('emptyEventDate').focus();
+        });
+
+        document.getElementById('emptyEventDate').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') saveFromEmpty();
+        });
+
+        // ===== FIREWORKS ENGINE =====
+        const fwCanvas = document.getElementById('fireworksCanvas');
+        const fwCtx = fwCanvas.getContext('2d');
+        let fwParticles = [];
+        let fwAnimating = false;
+
+        function resizeFwCanvas() {
+            fwCanvas.width = window.innerWidth;
+            fwCanvas.height = window.innerHeight;
+        }
+        resizeFwCanvas();
+        window.addEventListener('resize', resizeFwCanvas);
+
+        const fwColors = [
+            '#ff1744', '#f50057', '#d500f9', '#651fff',
+            '#2979ff', '#00e5ff', '#00e676', '#ffea00',
+            '#ff9100', '#ff3d00', '#ff6d00', '#ffd600'
+        ];
+
+        function launchFireworks() {
+            const rocketCount = 5 + Math.floor(Math.random() * 4); // 5-8
+            for (let i = 0; i < rocketCount; i++) {
+                setTimeout(() => {
+                    const x = fwCanvas.width * (0.15 + Math.random() * 0.7);
+                    const peakY = fwCanvas.height * (0.1 + Math.random() * 0.3);
+                    fwParticles.push({
+                        type: 'rocket',
+                        x, y: fwCanvas.height,
+                        targetY: peakY,
+                        vx: (Math.random() - 0.5) * 1.5,
+                        vy: -(8 + Math.random() * 4),
+                        color: fwColors[Math.floor(Math.random() * fwColors.length)],
+                        trail: [],
+                        life: 1
+                    });
+                }, i * (3000 / rocketCount) * (0.5 + Math.random() * 0.5));
+            }
+            if (!fwAnimating) {
+                fwAnimating = true;
+                requestAnimationFrame(animateFireworks);
+            }
+        }
+
+        function explodeRocket(rocket) {
+            const sparkCount = 30 + Math.floor(Math.random() * 30); // 30-60
+            const baseColor = rocket.color;
+            for (let i = 0; i < sparkCount; i++) {
+                const angle = (Math.PI * 2 * i) / sparkCount + (Math.random() - 0.5) * 0.3;
+                const speed = 2 + Math.random() * 5;
+                fwParticles.push({
+                    type: 'spark',
+                    x: rocket.x,
+                    y: rocket.y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    color: Math.random() < 0.3 ? fwColors[Math.floor(Math.random() * fwColors.length)] : baseColor,
+                    life: 1,
+                    decay: 0.006 + Math.random() * 0.010,
+                    size: 3 + Math.random() * 4,
+                    gravity: 0.04 + Math.random() * 0.03
+                });
+            }
+        }
+
+        function animateFireworks(now) {
+            fwCtx.clearRect(0, 0, fwCanvas.width, fwCanvas.height);
+
+            for (let i = fwParticles.length - 1; i >= 0; i--) {
+                const p = fwParticles[i];
+
+                if (p.type === 'rocket') {
+                    // Update rocket
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.vy += 0.05; // slight gravity
+                    p.trail.push({ x: p.x, y: p.y });
+                    if (p.trail.length > 12) p.trail.shift();
+
+                    // Draw trail
+                    for (let t = 0; t < p.trail.length; t++) {
+                        const alpha = (t / p.trail.length) * 0.6;
+                        fwCtx.beginPath();
+                        fwCtx.arc(p.trail[t].x, p.trail[t].y, 2, 0, Math.PI * 2);
+                        fwCtx.fillStyle = p.color + Math.round(alpha * 255).toString(16).padStart(2, '0');
+                        fwCtx.fill();
+                    }
+
+                    // Draw rocket head with glow
+                    fwCtx.shadowBlur = 12;
+                    fwCtx.shadowColor = p.color;
+                    fwCtx.beginPath();
+                    fwCtx.arc(p.x, p.y, 4, 0, Math.PI * 2);
+                    fwCtx.fillStyle = '#fff';
+                    fwCtx.fill();
+                    fwCtx.shadowBlur = 0;
+
+                    // Explode when reaching peak
+                    if (p.y <= p.targetY || p.vy >= 0) {
+                        explodeRocket(p);
+                        fwParticles.splice(i, 1);
+                    }
+                } else if (p.type === 'spark') {
+                    // Update spark
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.vy += p.gravity;
+                    p.vx *= 0.98;
+                    p.life -= p.decay;
+
+                    if (p.life <= 0) {
+                        fwParticles.splice(i, 1);
+                        continue;
+                    }
+
+                    // Draw spark with glow
+                    fwCtx.globalAlpha = p.life;
+                    fwCtx.shadowBlur = 8 * p.life;
+                    fwCtx.shadowColor = p.color;
+                    fwCtx.beginPath();
+                    fwCtx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
+                    fwCtx.fillStyle = p.color;
+                    fwCtx.fill();
+                    fwCtx.shadowBlur = 0;
+                    fwCtx.globalAlpha = 1;
+                }
+            }
+
+            if (fwParticles.length > 0) {
+                requestAnimationFrame(animateFireworks);
+            } else {
+                fwAnimating = false;
+                fwCtx.clearRect(0, 0, fwCanvas.width, fwCanvas.height);
+            }
+        }
+
+        // ===== CARD DISSOLVE WITH PARTICLES =====
+        function dissolveCard(cardEl, callback) {
+            const rect = cardEl.getBoundingClientRect();
+            const cx = rect.left + rect.width / 2;
+            const cy = rect.top + rect.height / 2;
+
+            // Spawn scatter particles from card position
+            const particleCount = 15 + Math.floor(Math.random() * 6);
+            const dissolveColors = ['#e91e63', '#ff5722', '#9c27b0', '#ff9800', '#f44336', '#e040fb'];
+            for (let i = 0; i < particleCount; i++) {
+                const particle = document.createElement('div');
+                particle.className = 'dissolve-particle';
+                const size = 4 + Math.random() * 8;
+                particle.style.width = size + 'px';
+                particle.style.height = size + 'px';
+                particle.style.background = dissolveColors[Math.floor(Math.random() * dissolveColors.length)];
+                particle.style.left = (rect.left + Math.random() * rect.width) + 'px';
+                particle.style.top = (rect.top + Math.random() * rect.height) + 'px';
+                document.body.appendChild(particle);
+
+                const angle = Math.random() * Math.PI * 2;
+                const distance = 60 + Math.random() * 120;
+                const dx = Math.cos(angle) * distance;
+                const dy = Math.sin(angle) * distance;
+                const duration = 800 + Math.random() * 600;
+
+                particle.animate([
+                    { transform: 'translate(0, 0) scale(1)', opacity: 1 },
+                    { transform: `translate(${dx}px, ${dy}px) scale(0)`, opacity: 0 }
+                ], { duration, easing: 'ease-out', fill: 'forwards' });
+
+                setTimeout(() => particle.remove(), duration);
+            }
+
+            // Start card dissolve animation
+            cardEl.classList.add('dissolving');
+
+            // Remove card after animation
+            setTimeout(() => {
+                cardEl.style.display = 'none';
+                if (callback) callback();
+            }, 1500);
+        }
+
+        // ===== CELEBRATION TRIGGER =====
+        function triggerCelebrations() {
+            const events = loadEvents();
+            const now = new Date();
+            now.setHours(0, 0, 0, 0);
+
+            const todayEventIds = [];
+            events.forEach(ev => {
+                const nextDate = getNextOccurrence(ev.date, ev.cadence);
+                const diffTime = nextDate - now;
+                const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+                if (diffDays === 0) {
+                    const key = 'celebrated_' + ev.id;
+                    if (!sessionStorage.getItem(key)) {
+                        todayEventIds.push(ev.id);
+                        sessionStorage.setItem(key, '1');
+                    }
+                }
+            });
+
+            if (todayEventIds.length === 0) return;
+
+            // Wait 800ms so user sees the cards first
+            setTimeout(() => {
+                // Find and dissolve today cards
+                const cards = document.querySelectorAll('.card-today');
+                cards.forEach((card, idx) => {
+                    setTimeout(() => dissolveCard(card), idx * 300);
+                });
+
+                // Launch fireworks
+                launchFireworks();
+            }, 800);
+        }
+
+        // ===== INIT =====
+        requestNotificationPermission();
+        checkTodayEvents();
+        renderDashboard();
+        triggerCelebrations();
+    </script>
+</body>
+</html>
