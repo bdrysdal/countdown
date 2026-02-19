@@ -414,7 +414,104 @@
             z-index: 5;
             opacity: 1;
         }
+        /* ===== GOOGLE CALENDAR SYNC ===== */
+        .gcal-bar {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            margin-bottom: 18px;
+            flex-wrap: wrap;
+        }
+
+        .gcal-bar .btn-gcal {
+            padding: 8px 18px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: white;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .gcal-bar .btn-gcal:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 14px rgba(0,0,0,0.2);
+        }
+
+        .btn-gcal-signin {
+            background: linear-gradient(135deg, #4285f4, #356ac3);
+        }
+
+        .btn-gcal-import {
+            background: linear-gradient(135deg, #34a853, #2d8f47);
+        }
+
+        .btn-gcal-export {
+            background: linear-gradient(135deg, #fbbc05, #e5a800);
+            color: #333 !important;
+        }
+
+        .btn-gcal-signout {
+            background: linear-gradient(135deg, #999, #777);
+            padding: 6px 12px !important;
+            font-size: 0.8rem !important;
+        }
+
+        .gcal-user {
+            font-size: 0.85rem;
+            color: #5e35b1;
+            font-weight: 600;
+        }
+
+        .gcal-badge {
+            display: inline-block;
+            font-size: 0.65rem;
+            font-weight: 700;
+            padding: 2px 7px;
+            border-radius: 8px;
+            margin-left: 6px;
+            vertical-align: middle;
+        }
+
+        .gcal-badge-imported {
+            background: #e8f5e9;
+            color: #2e7d32;
+            border: 1px solid #a5d6a7;
+        }
+
+        .gcal-badge-exported {
+            background: #e3f2fd;
+            color: #1565c0;
+            border: 1px solid #90caf9;
+        }
+
+        .gcal-toast {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            background: rgba(50, 50, 50, 0.92);
+            color: white;
+            padding: 12px 22px;
+            border-radius: 12px;
+            font-size: 0.95rem;
+            font-weight: 500;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.25);
+            z-index: 100;
+            opacity: 0;
+            transform: translateY(10px);
+            transition: opacity 0.3s, transform 0.3s;
+            pointer-events: none;
+        }
+
+        .gcal-toast.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
     </style>
+    <script async defer src="https://apis.google.com/js/api.js" onload="gcalGapiLoaded()"></script>
+    <script async defer src="https://accounts.google.com/gsi/client" onload="gcalGisLoaded()"></script>
 </head>
 <body>
     <canvas id="fireworksCanvas"></canvas>
@@ -427,6 +524,7 @@
         <!-- Dashboard View -->
         <div id="dashboardView" class="hidden">
             <h1>Countdown Calendar</h1>
+            <div class="gcal-bar" id="gcalBar"></div>
             <button class="btn" onclick="showAddForm()">+ Add Event</button>
             <div class="card-grid" id="cardGrid"></div>
         </div>
@@ -465,6 +563,7 @@
         <!-- Empty State View -->
         <div id="emptyView" class="hidden">
             <h1>Countdown Calendar</h1>
+            <div class="gcal-bar" id="gcalBarEmpty"></div>
             <div class="empty-state">
                 <p>No events yet!</p>
                 <p class="empty-sub">Add your first countdown to get started.</p>
@@ -493,6 +592,7 @@
                 <button class="btn" onclick="saveFromEmpty()">Start Countdown!</button>
             </div>
         </div>
+        <div class="gcal-toast" id="gcalToast"></div>
     </div>
 
     <!-- Rabbit hopping across the bottom -->
@@ -968,6 +1068,18 @@
         // ===== DATA / PERSISTENCE =====
         const STORAGE_KEY = 'countdown_events';
 
+        // ===== GOOGLE CALENDAR SYNC =====
+        const GCAL_CLIENT_ID = 'PLACEHOLDER'; // Replace with your OAuth Client ID from Google Cloud Console
+        const GCAL_SCOPE = 'https://www.googleapis.com/auth/calendar.events';
+        const GCAL_DISCOVERY_DOC = 'https://www.googleapis.com/discovery/v1/apis/calendar/v3/rest';
+
+        let gcalGapiInited = false;
+        let gcalGisInited = false;
+        let gcalTokenClient = null;
+        let gcalUserEmail = null;
+        let gcalPendingAction = null; // 'import' | 'export' | null
+        let gcalTokenExpiry = 0;
+
         function generateId() {
             return Date.now().toString(36) + Math.random().toString(36).substr(2, 9);
         }
@@ -1107,10 +1219,12 @@
             if (events.length === 0) {
                 document.getElementById('todayBanner').classList.add('hidden');
                 showView('emptyView');
+                if (gcalGapiInited && gcalGisInited) updateGcalBar();
                 return;
             }
 
             showView('dashboardView');
+            if (gcalGapiInited && gcalGisInited) updateGcalBar();
 
             const now = new Date();
             now.setHours(0, 0, 0, 0);
@@ -1163,7 +1277,7 @@
                     : '<div class="card-recurrence">&nbsp;</div>';
 
                 card.innerHTML = `
-                    <div class="card-name">${escapeHtml(ev.name)}</div>
+                    <div class="card-name">${escapeHtml(ev.name)}${gcalBadgeHtml(ev)}</div>
                     ${daysHtml}
                     <div class="card-date">${ev.nextDate.toLocaleDateString('en-US', fmtOptions)}</div>
                     ${recurrenceHtml}
@@ -1466,6 +1580,334 @@
 
             // Clean URL without reloading
             window.history.replaceState({}, '', window.location.pathname);
+        }
+
+        // ===== GOOGLE CALENDAR FUNCTIONS =====
+        function gcalGapiLoaded() {
+            gapi.load('client', async () => {
+                try {
+                    await gapi.client.init({ discoveryDocs: [GCAL_DISCOVERY_DOC] });
+                    gcalGapiInited = true;
+                    maybeEnableGcal();
+                } catch (e) {
+                    console.warn('GCal gapi init failed:', e);
+                }
+            });
+        }
+
+        function gcalGisLoaded() {
+            try {
+                gcalTokenClient = google.accounts.oauth2.initTokenClient({
+                    client_id: GCAL_CLIENT_ID,
+                    scope: GCAL_SCOPE,
+                    callback: onGcalTokenReceived
+                });
+                gcalGisInited = true;
+                maybeEnableGcal();
+            } catch (e) {
+                console.warn('GCal GIS init failed:', e);
+            }
+        }
+
+        function maybeEnableGcal() {
+            if (gcalGapiInited && gcalGisInited) {
+                updateGcalBar();
+            }
+        }
+
+        function isGcalTokenValid() {
+            return gapi.client.getToken() !== null && Date.now() < gcalTokenExpiry;
+        }
+
+        function updateGcalBar() {
+            const bars = [document.getElementById('gcalBar'), document.getElementById('gcalBarEmpty')];
+            bars.forEach(bar => {
+                if (!bar) return;
+                if (!gcalGapiInited || !gcalGisInited || GCAL_CLIENT_ID === 'PLACEHOLDER') {
+                    bar.innerHTML = '';
+                    return;
+                }
+                if (isGcalTokenValid()) {
+                    bar.innerHTML = `
+                        <span class="gcal-user">${escapeHtml(gcalUserEmail || 'Connected')}</span>
+                        <button class="btn-gcal btn-gcal-import" onclick="gcalImport()">Import from GCal</button>
+                        <button class="btn-gcal btn-gcal-export" onclick="gcalExport()">Export to GCal</button>
+                        <button class="btn-gcal btn-gcal-signout" onclick="gcalSignOut()">Sign Out</button>
+                    `;
+                } else {
+                    bar.innerHTML = `
+                        <button class="btn-gcal btn-gcal-signin" onclick="gcalSignIn()">Sign in with Google</button>
+                    `;
+                }
+            });
+        }
+
+        function gcalSignIn(pendingAction) {
+            if (pendingAction) gcalPendingAction = pendingAction;
+            if (!gcalTokenClient) {
+                showGcalToast('Google sign-in not ready yet');
+                return;
+            }
+            if (isGcalTokenValid()) {
+                retryPendingAction();
+                return;
+            }
+            // Request token — shows popup
+            gcalTokenClient.requestAccessToken({ prompt: 'consent' });
+        }
+
+        function onGcalTokenReceived(resp) {
+            if (resp.error) {
+                console.error('GCal token error:', resp);
+                showGcalToast('Sign-in failed: ' + (resp.error_description || resp.error));
+                gcalPendingAction = null;
+                return;
+            }
+            // Token is valid for expires_in seconds
+            gcalTokenExpiry = Date.now() + (resp.expires_in * 1000);
+            // Fetch user email
+            fetchGcalUserEmail();
+            updateGcalBar();
+            retryPendingAction();
+        }
+
+        async function fetchGcalUserEmail() {
+            try {
+                const resp = await fetch('https://www.googleapis.com/oauth2/v2/userinfo', {
+                    headers: { Authorization: 'Bearer ' + gapi.client.getToken().access_token }
+                });
+                const data = await resp.json();
+                gcalUserEmail = data.email || 'Connected';
+                updateGcalBar();
+            } catch (e) {
+                gcalUserEmail = 'Connected';
+            }
+        }
+
+        function gcalSignOut() {
+            const token = gapi.client.getToken();
+            if (token) {
+                google.accounts.oauth2.revoke(token.access_token);
+                gapi.client.setToken(null);
+            }
+            gcalUserEmail = null;
+            gcalTokenExpiry = 0;
+            gcalPendingAction = null;
+            updateGcalBar();
+            showGcalToast('Signed out of Google');
+        }
+
+        function retryPendingAction() {
+            const action = gcalPendingAction;
+            gcalPendingAction = null;
+            if (action === 'import') gcalImport();
+            else if (action === 'export') gcalExport();
+        }
+
+        async function ensureGcalToken(action) {
+            if (isGcalTokenValid()) return true;
+            // Try silent refresh first
+            try {
+                await new Promise((resolve, reject) => {
+                    const origCallback = gcalTokenClient.callback;
+                    gcalTokenClient.callback = (resp) => {
+                        gcalTokenClient.callback = origCallback;
+                        if (resp.error) reject(resp);
+                        else {
+                            onGcalTokenReceived(resp);
+                            resolve();
+                        }
+                    };
+                    gcalTokenClient.requestAccessToken({ prompt: '' });
+                });
+                return true;
+            } catch (e) {
+                // Silent refresh failed, need interactive sign-in
+                gcalSignIn(action);
+                return false;
+            }
+        }
+
+        // ===== GCAL IMPORT =====
+        async function gcalImport() {
+            if (!await ensureGcalToken('import')) return;
+
+            showGcalToast('Importing from Google Calendar...');
+            try {
+                const now = new Date();
+                const resp = await gapi.client.calendar.events.list({
+                    calendarId: 'primary',
+                    timeMin: now.toISOString(),
+                    maxResults: 100,
+                    singleEvents: true,
+                    orderBy: 'startTime'
+                });
+
+                const items = resp.result.items || [];
+                if (items.length === 0) {
+                    showGcalToast('No upcoming events found in Google Calendar');
+                    return;
+                }
+
+                const imported = processImportedEvents(items);
+                showGcalToast(`Imported ${imported} new event${imported !== 1 ? 's' : ''} from Google Calendar`);
+                renderDashboard();
+            } catch (e) {
+                console.error('GCal import error:', e);
+                if (e.status === 401) {
+                    gcalTokenExpiry = 0;
+                    gcalSignIn('import');
+                } else {
+                    showGcalToast('Import failed: ' + (e.result?.error?.message || 'network error'));
+                }
+            }
+        }
+
+        function processImportedEvents(items) {
+            const events = loadEvents();
+            const existingGcalIds = new Set(events.filter(e => e.gcalEventId).map(e => e.gcalEventId));
+            let importedCount = 0;
+
+            items.forEach(item => {
+                // Skip if already imported
+                if (existingGcalIds.has(item.id)) return;
+
+                // Get the date — handle all-day vs timed events
+                let dateStr;
+                if (item.start.date) {
+                    // All-day event: "2026-03-15"
+                    dateStr = item.start.date;
+                } else if (item.start.dateTime) {
+                    // Timed event: extract local date
+                    const d = new Date(item.start.dateTime);
+                    dateStr = d.getFullYear() + '-' +
+                        String(d.getMonth() + 1).padStart(2, '0') + '-' +
+                        String(d.getDate()).padStart(2, '0');
+                } else {
+                    return; // skip malformed
+                }
+
+                events.push({
+                    id: generateId(),
+                    name: item.summary || 'Untitled',
+                    date: dateStr,
+                    cadence: 'once',
+                    gcalEventId: item.id,
+                    gcalImported: true,
+                    gcalLastSync: new Date().toISOString()
+                });
+                importedCount++;
+            });
+
+            if (importedCount > 0) saveEvents(events);
+            return importedCount;
+        }
+
+        // ===== GCAL EXPORT =====
+        const CADENCE_TO_RRULE = {
+            daily: 'RRULE:FREQ=DAILY',
+            weekly: 'RRULE:FREQ=WEEKLY',
+            biweekly: 'RRULE:FREQ=WEEKLY;INTERVAL=2',
+            monthly: 'RRULE:FREQ=MONTHLY',
+            quarterly: 'RRULE:FREQ=MONTHLY;INTERVAL=3',
+            yearly: 'RRULE:FREQ=YEARLY'
+        };
+
+        async function gcalExport() {
+            if (!await ensureGcalToken('export')) return;
+
+            const events = loadEvents();
+            const toExport = events.filter(e => !e.gcalImported); // Don't re-export imported events
+            if (toExport.length === 0) {
+                showGcalToast('No events to export');
+                return;
+            }
+
+            showGcalToast('Exporting to Google Calendar...');
+            let exported = 0;
+            let errors = 0;
+
+            for (const ev of toExport) {
+                try {
+                    await gcalExportSingle(ev, events);
+                    exported++;
+                } catch (e) {
+                    console.error('Export failed for', ev.name, e);
+                    errors++;
+                }
+            }
+
+            saveEvents(events);
+            renderDashboard();
+            if (errors > 0) {
+                showGcalToast(`Exported ${exported}, failed ${errors}`);
+            } else {
+                showGcalToast(`Exported ${exported} event${exported !== 1 ? 's' : ''} to Google Calendar`);
+            }
+        }
+
+        function buildGcalResource(ev) {
+            const resource = {
+                summary: ev.name,
+                start: { date: ev.date },
+                end: { date: ev.date }
+            };
+            const rrule = CADENCE_TO_RRULE[ev.cadence];
+            if (rrule) {
+                resource.recurrence = [rrule];
+            }
+            return resource;
+        }
+
+        async function gcalExportSingle(ev, allEvents) {
+            const resource = buildGcalResource(ev);
+
+            if (ev.gcalEventId) {
+                // Try to patch existing event
+                try {
+                    const resp = await gapi.client.calendar.events.patch({
+                        calendarId: 'primary',
+                        eventId: ev.gcalEventId,
+                        resource
+                    });
+                    ev.gcalLastSync = new Date().toISOString();
+                    return;
+                } catch (e) {
+                    if (e.status === 404) {
+                        // Event was deleted in GCal, re-insert
+                        ev.gcalEventId = null;
+                    } else {
+                        throw e;
+                    }
+                }
+            }
+
+            // Insert new event
+            const resp = await gapi.client.calendar.events.insert({
+                calendarId: 'primary',
+                resource
+            });
+            ev.gcalEventId = resp.result.id;
+            ev.gcalLastSync = new Date().toISOString();
+        }
+
+        // ===== GCAL UI HELPERS =====
+        function gcalBadgeHtml(ev) {
+            if (ev.gcalImported) {
+                return '<span class="gcal-badge gcal-badge-imported">From Google</span>';
+            }
+            if (ev.gcalEventId) {
+                return '<span class="gcal-badge gcal-badge-exported">Synced</span>';
+            }
+            return '';
+        }
+
+        function showGcalToast(msg) {
+            const toast = document.getElementById('gcalToast');
+            toast.textContent = msg;
+            toast.classList.add('show');
+            clearTimeout(toast._timer);
+            toast._timer = setTimeout(() => toast.classList.remove('show'), 3500);
         }
 
         // ===== INIT =====
